@@ -1,6 +1,6 @@
 # 0001 — Customer registration
 
-**Status:** In review\
+**Status:** Accepted\
 **Author:** Codex · **Date:** 2026-12-27 · **Reviewers:** Unassigned\
 **Related:** [README](../README.md), [customer schema](../src/main/resources/db/migration/V1__create_order_schema.sql), [local realm](../keycloak/order-platform-realm.json)
 

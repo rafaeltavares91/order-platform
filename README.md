@@ -53,18 +53,62 @@ the application does not duplicate them.
 
 The LocalStack initializer creates the SNS topics, SQS queues, subscriptions, filters, queue policies, and dead-letter queues. Keycloak imports a development realm with machine-to-machine clients. All credentials in `compose.yaml` and the realm file are development-only.
 
-Obtain a read/write access token:
+Keycloak skips existing realms on import. For a disposable local realm, run
+`docker compose up -d --force-recreate --wait keycloak` to reload the bundled realm.
+This discards container-local Keycloak edits. For a retained realm, add the
+`customers:write` default scope only to `order-platform-read-write` and enable inclusion
+in the token scope. Obtain a fresh token after changes.
+
+Use Bash, curl and jq. Enter the writer secret from the local realm file when prompted.
+The token must include audience `order-platform-api` and scopes `customers:write`,
+`orders:write` and `orders:read`.
 
 ```shell
-ACCESS_TOKEN=$(curl --silent --request POST \
+read -rsp 'Writer client secret: ' WRITER_SECRET
+ACCESS_TOKEN=$(curl --fail --silent --request POST \
   http://localhost:8081/realms/order-platform/protocol/openid-connect/token \
-  --user order-platform-read-write:local-read-write-secret \
+  --user "order-platform-read-write:$WRITER_SECRET" \
   --data grant_type=client_credentials | jq --raw-output .access_token)
 ```
 
 ## API
 
-Create an order:
+Register a customer with a new document. Document and name must be nonblank strings
+of at most 50 and 200 characters respectively. Document matching preserves case and spaces.
+Supply an uppercase ISO currency code. Registration starts the balance at zero.
+
+```shell
+CUSTOMER=$(curl --fail-with-body --silent --show-error http://localhost:8080/customers \
+  --header 'Content-Type: application/json' \
+  --header "Authorization: Bearer $ACCESS_TOKEN" \
+  --data '{"document":"DOC-123","name":"Alex Lee","currency":"CAD"}') &&
+  CUSTOMER_ID=$(jq -er .id <<< "$CUSTOMER") && echo "$CUSTOMER"
+```
+
+Example `201 Created` response
+
+```json
+{"id":"01912345-6789-7abc-8123-456789abcdef","name":"Alex Lee","currency":"CAD"}
+```
+
+Invalid input or extra fields return `400`. Missing or invalid credentials return `401`.
+Repeat token acquisition with `order-platform-read-only` and its own secret to verify
+that registration returns `403` without `customers:write`. Keep the writer token for orders.
+An existing document returns `409` without revealing the ID. A timeout or `5xx` may
+leave the outcome uncertain. Retrying after a successful commit returns `409`.
+
+Use the returned public ID in an order item. Expect `201 Created` with `orders:write`.
+
+```shell
+curl --include http://localhost:8080/orders \
+  --header 'Content-Type: application/json' \
+  --header "Authorization: Bearer $ACCESS_TOKEN" \
+  --data "$(jq -n --arg customer "$CUSTOMER_ID" '{
+    creditDate:"2099-09-15", items:[{customerId:$customer,amount:25,currency:"CAD"}]
+  }')"
+```
+
+Create an order with the local sample customers:
 
 ```shell
 curl --request POST http://localhost:8080/orders \
