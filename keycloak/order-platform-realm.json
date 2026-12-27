@@ -3,6 +3,11 @@
   "enabled": true,
   "clientScopes": [
     {
+      "name": "customers:write",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "true"}
+    },
+    {
       "name": "orders:read",
       "protocol": "openid-connect",
       "attributes": {"include.in.token.scope": "true"}
@@ -38,7 +43,7 @@
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "defaultClientScopes": ["orders:read", "orders:write", "order-platform-audience"]
+      "defaultClientScopes": ["orders:read", "orders:write", "customers:write", "order-platform-audience"]
     },
     {
       "clientId": "order-platform-read-only",

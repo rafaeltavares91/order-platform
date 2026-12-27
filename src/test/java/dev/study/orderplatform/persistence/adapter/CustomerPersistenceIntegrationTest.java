@@ -3,9 +3,12 @@ package dev.study.orderplatform.persistence.adapter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
+import java.util.Currency;
 import java.util.Set;
 import java.util.UUID;
 
+import dev.study.orderplatform.domain.model.Customer;
 import dev.study.orderplatform.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +51,9 @@ class CustomerPersistenceIntegrationTest extends PostgreSqlIntegrationTest {
     void enforcesUniqueCustomerPublicIds() {
         insertCustomer(FIRST_CUSTOMER_ID, "DOC-001", "Ada Lovelace");
 
-        assertThatThrownBy(() -> insertCustomer(FIRST_CUSTOMER_ID, "DOC-002", "Grace Hopper"))
+        var customer = Customer.create(UUID.fromString(FIRST_CUSTOMER_ID), "DOC-002", "Grace Hopper",
+                Currency.getInstance("CAD"), Instant.EPOCH);
+        assertThatThrownBy(() -> adapter.insert(customer))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

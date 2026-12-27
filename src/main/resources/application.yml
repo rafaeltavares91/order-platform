@@ -9,6 +9,8 @@ spring:
     username: ${DB_USERNAME:order_platform}
     password: ${DB_PASSWORD:order_platform}
     hikari:
+      data-source-properties:
+        logServerErrorDetail: false
       maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
       minimum-idle: ${DB_POOL_MIN_IDLE:2}
       connection-timeout: 30000

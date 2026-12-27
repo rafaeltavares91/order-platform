@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:18.6-alpine3.23
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_DB: order_platform
       POSTGRES_USER: order_platform
