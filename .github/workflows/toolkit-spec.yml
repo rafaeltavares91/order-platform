@@ -1,0 +1,22 @@
+name: Plan a spec
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions: {}
+
+jobs:
+  plan:
+    if: >-
+      github.event.issue.user.login == github.repository_owner &&
+      github.actor == github.repository_owner &&
+      ((github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'spec')) ||
+       (github.event.action == 'labeled' && github.event.label.name == 'spec'))
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: ./.github/workflows/toolkit-code.yml
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TOOLKIT_TOKEN: ${{ secrets.TOOLKIT_TOKEN }}

@@ -1,0 +1,100 @@
+name: Implement an approved spec
+on:
+  pull_request:
+    types: [closed]
+  workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: true
+      TOOLKIT_TOKEN:
+        required: false
+
+permissions: {}
+concurrency:
+  group: toolkit-${{ github.event.issue.number && 'specs' || github.event.pull_request.head.ref }}
+  cancel-in-progress: false
+
+env:
+  TOOLKIT_REPOSITORY: ${{ vars.TOOLKIT_REPOSITORY }}
+  TOOLKIT_SHA: ${{ vars.TOOLKIT_SHA }}
+  PILOT_TEST_COMMAND: ${{ vars.PILOT_TEST_COMMAND }}
+
+jobs:
+  generate:
+    if: >-
+      github.event_name == 'issues' ||
+      (github.event.pull_request.merged == true &&
+       github.actor == github.repository_owner &&
+       startsWith(github.event.pull_request.head.ref, 'toolkit/spec-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      ready: ${{ steps.prepare.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ vars.TOOLKIT_REPOSITORY }}
+          ref: ${{ vars.TOOLKIT_SHA }}
+          token: ${{ secrets.TOOLKIT_TOKEN || github.token }}
+          path: toolkit
+          persist-credentials: false
+      - id: prepare
+        working-directory: project
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ../toolkit/automation/pilot.py prepare
+      - if: steps.prepare.outputs.ready == 'true'
+        run: npm install --prefix "$RUNNER_TEMP/cli" @openai/codex@0.180.0
+      - if: steps.prepare.outputs.ready == 'true'
+        working-directory: project
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          export PATH="$RUNNER_TEMP/cli/node_modules/.bin:$PATH"
+          python3 ../toolkit/automation/pilot.py generate
+      - if: steps.prepare.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pilot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: generate
+    if: needs.generate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ vars.TOOLKIT_REPOSITORY }}
+          ref: ${{ vars.TOOLKIT_SHA }}
+          token: ${{ secrets.TOOLKIT_TOKEN || github.token }}
+          path: toolkit
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: pilot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/result
+      - working-directory: project
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ../toolkit/automation/pilot.py publish
